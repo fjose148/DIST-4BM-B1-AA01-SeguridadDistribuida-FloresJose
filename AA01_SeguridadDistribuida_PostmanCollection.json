@@ -1,0 +1,415 @@
+{
+  "info": {
+    "name": "AA01 - Seguridad Distribuida (Auth, Usuarios, Notificaciones + Servicios)",
+    "_postman_id": "aa01-seguridad-distribuida-collection",
+    "description": "Colección de pruebas para los 16 casos mínimos obligatorios de AA01 + 2FA y endpoints protegidos de Catalogo, Inventario y Pedidos. No incluye secretos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "authUrl", "value": "https://localhost:7004" },
+    { "key": "usuariosUrl", "value": "https://localhost:7005" },
+    { "key": "notificacionesUrl", "value": "https://localhost:7006" },
+    { "key": "catalogoUrl", "value": "http://localhost:5001" },
+    { "key": "inventarioUrl", "value": "http://localhost:5002" },
+    { "key": "pedidosUrl", "value": "http://localhost:5003" },
+    { "key": "tokenCliente", "value": "" },
+    { "key": "tokenAdmin", "value": "" },
+    { "key": "clienteUserId", "value": "" },
+    { "key": "otroUserId", "value": "id-de-otro-usuario" },
+    { "key": "resetToken", "value": "" },
+    { "key": "totpCode", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Registrar Cliente válido",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('JWT emitido y rol Cliente', () => {",
+              "  pm.expect(json.exito).to.be.true;",
+              "  pm.expect(json.token).to.be.a('string');",
+              "  pm.expect(json.usuario.roles).to.include('Cliente');",
+              "});",
+              "pm.collectionVariables.set('tokenCliente', json.token);",
+              "pm.collectionVariables.set('clienteUserId', json.usuario.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombres\": \"Juan\",\n  \"apellidos\": \"Perez\",\n  \"email\": \"juan.perez.aa01@example.com\",\n  \"password\": \"Cliente123!\",\n  \"confirmPassword\": \"Cliente123!\",\n  \"telefono\": \"0991234567\",\n  \"direccion\": \"Quito, Ecuador\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "02 - Registro con correo duplicado o datos inválidos",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Rechazo 400 Bad Request', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombres\": \"Juan\",\n  \"apellidos\": \"Perez\",\n  \"email\": \"juan.perez.aa01@example.com\",\n  \"password\": \"Cliente123!\",\n  \"confirmPassword\": \"Cliente123!\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "03a - Login local correcto (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('tokenAdmin', json.token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@sistema.com\",\n  \"password\": \"Admin123!\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "03b - Login local erróneo (bloqueo tras 5 intentos)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Rechazo 401 o 423 Locked', () => pm.expect(pm.response.code).to.be.oneOf([401, 423]));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"cliente1@sistema.com\",\n  \"password\": \"ClaveIncorrecta!\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "04 - Consultar perfil sin token (HTTP 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{usuariosUrl}}/api/perfiles/me"
+      }
+    },
+    {
+      "name": "04b - Consultar perfil propio con JWT válido",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+        "url": "{{usuariosUrl}}/api/perfiles/me"
+      }
+    },
+    {
+      "name": "05a - Cliente consulta perfil ajeno (HTTP 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+        "url": "{{usuariosUrl}}/api/perfiles/{{otroUserId}}"
+      }
+    },
+    {
+      "name": "05b - Cliente intenta ruta administrativa (HTTP 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+        "url": "{{authUrl}}/api/auth/users"
+      }
+    },
+    {
+      "name": "06a - Admin lista usuarios",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+        "url": "{{authUrl}}/api/auth/users"
+      }
+    },
+    {
+      "name": "06b - Admin modifica rol de usuario",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{tokenAdmin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"role\": \"Cliente\"\n}" },
+        "url": "{{authUrl}}/api/auth/users/{{clienteUserId}}/role"
+      }
+    },
+    {
+      "name": "06c - Admin modifica estado de cuenta",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{tokenAdmin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"activo\": true\n}" },
+        "url": "{{authUrl}}/api/auth/users/{{clienteUserId}}/status"
+      }
+    },
+    {
+      "name": "08 - Rechazar token Google inválido (HTTP 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"idToken\": \"token.google.invalido.123\"\n}" },
+        "url": "{{authUrl}}/api/auth/google-token"
+      }
+    },
+    {
+      "name": "09 - Recuperación de contraseña por correo real",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"jmfr148@gmail.com\"\n}" },
+        "url": "{{authUrl}}/api/auth/forgot-password"
+      }
+    },
+    {
+      "name": "10 - Restablecer contraseña con token válido",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"NuevaClave123!\",\n  \"confirmPassword\": \"NuevaClave123!\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/reset-password"
+      }
+    },
+    {
+      "name": "11 - Token vencido, alterado o reutilizado (HTTP 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"token-alterado-o-reutilizado\",\n  \"newPassword\": \"OtraClave123!\",\n  \"confirmPassword\": \"OtraClave123!\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/reset-password"
+      }
+    },
+    {
+      "name": "15 - Consumir Notificaciones.Api sin autorización (HTTP 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"destinatario\": \"test@example.com\",\n  \"asunto\": \"Prueba sin permiso\",\n  \"cuerpo\": \"Mensaje\",\n  \"tipo\": \"General\"\n}"
+        },
+        "url": "{{notificacionesUrl}}/api/notificaciones/enviar"
+      }
+    },
+    {
+      "name": "15b - Consumir Notificaciones.Api con JWT de Cliente (HTTP 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"destinatario\": \"test@example.com\",\n  \"asunto\": \"Prueba cliente\",\n  \"cuerpo\": \"Mensaje\",\n  \"tipo\": \"General\"\n}"
+        },
+        "url": "{{notificacionesUrl}}/api/notificaciones/enviar"
+      }
+    },
+    {
+      "name": "16 - Cambiar contraseña con contraseña actual incorrecta (HTTP 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"Incorrecta123!\",\n  \"newPassword\": \"Nueva123!\",\n  \"confirmPassword\": \"Nueva123!\"\n}"
+        },
+        "url": "{{authUrl}}/api/auth/change-password"
+      }
+    },
+    {
+      "name": "17 - Habilitar 2FA (genera Secret y QR)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+        "url": "{{authUrl}}/api/auth/2fa/enable"
+      }
+    },
+    {
+      "name": "18 - Verificar y activar 2FA",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{tokenCliente}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"code\": \"{{totpCode}}\"\n}" },
+        "url": "{{authUrl}}/api/auth/2fa/verify"
+      }
+    },
+    {
+      "name": "19 - Deshabilitar 2FA",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+        "url": "{{authUrl}}/api/auth/2fa/disable"
+      }
+    },
+    {
+      "name": "20 - Catalogo.Api sin token (HTTP 401)",
+      "request": {
+        "method": "GET",
+        "url": "{{catalogoUrl}}/api/productos"
+      }
+    },
+    {
+      "name": "20b - Catalogo.Api GET con JWT Cliente (HTTP 200)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenCliente}}" }],
+        "url": "{{catalogoUrl}}/api/productos"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auth.Api - Autenticación Distribuida</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 48px auto; padding: 0 16px; color: #1f2937; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .btn { display: inline-block; background: #1a73e8; color: #fff; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; }
+    .btn:hover { background: #1557b0; }
+    pre { background: #f3f4f6; padding: 12px; border-radius: 6px; overflow-x: auto; word-break: break-all; white-space: pre-wrap; }
+    .error { color: #b91c1c; background: #fee2e2; padding: 12px; border-radius: 6px; margin-top: 16px; }
+    .ok { color: #065f46; background: #d1fae5; padding: 12px; border-radius: 6px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Auth.Api — Acceso con Google (OpenID Connect)</h1>
+    <p>Haz clic en el botón para iniciar sesión con Google y recibir tu JWT local emitido por <strong>Auth.Api</strong>.</p>
+    <a class="btn" href="/api/auth/google-login">Ingresar con Google</a>
+    <div id="resultado"></div>
+  </div>
+  <script>
+    const hash = new URLSearchParams(window.location.hash.substring(1));
+    const params = new URLSearchParams(window.location.search);
+    const resultado = document.getElementById('resultado');
+    const token = hash.get('token');
+    const error = params.get('error');
+    if (token) {
+      resultado.innerHTML = '<div class="ok"><strong>JWT local emitido:</strong></div><pre>' + token + '</pre>';
+    } else if (error) {
+      resultado.innerHTML = '<div class="error"><strong>Error:</strong> ' + error + '</div>';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+## Visual Studio / .NET Core
+.vs/
+.vscode/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.dll
+*.pdb
+*.exe
+
+## Logs y cachés
+*.log
+*.sqlite
+.DS_Store
+Thumbs.db
+
+## Secretos y configuraciones locales
+appsettings*.local.json
+secrets.json
